@@ -189,7 +189,9 @@ slipverify:
   reports `QUOTA_CAPPED` when none is left (the provider is not asked, so no money is spent). Answers the provider documents as free give the unit back.
 - Counts are kept per JVM. With several instances give each its share, or define your own `QuotaGuard` bean (it takes
   priority). A per-cycle limit without `bill-cutoff`, or an unreadable cutoff, fails startup.
-- Plain Java: `new ConfiguredQuotaGuard(Map.of("slipok", new ProviderLimit(500L, 30L)), Map.of("slipok", BillingCycle.parse("13")))`.
+- Plain Java: `new ConfiguredQuotaGuard(Map.of("slipok", new ProviderLimit(500L, 30L)), Map.of("slipok", BillingCycle.parse("13", ZoneId.of("Asia/Bangkok"))))`.
+  Pass the zone: without it `BillingCycle.parse` and `new BillingCycle(day)` use UTC, so a Thai round would reset at
+  07:00 Bangkok time. The starter passes `bill-zone` (default `Asia/Bangkok`).
 - `SlipVerifier` settles each `ConfiguredQuotaGuard` reservation with its original minute and billing cycle, so a
   late free response cannot refund another period. Existing custom `QuotaGuard` implementations keep their two-method
   contract. Direct callers of the built-in guard should use `QuotaReservation reservation = guard.reserve("slipok")`
@@ -236,7 +238,9 @@ check to pass. Reasons are an enum list; `CRC_AUTOFIXED`, `NO_PROVIDER_CONFIGURE
 | Provider | `NO_PROVIDER_CONFIGURED` (info), `PROVIDER_NOT_FOUND`, `PROVIDER_PENDING`, `PROVIDER_AUTH_ERROR`, `PROVIDER_QUOTA_EXCEEDED`, `PROVIDER_RATE_LIMITED`, `PROVIDER_TIMEOUT`, `PROVIDER_ERROR`, `PROVIDER_UNSUPPORTED_SLIP_TYPE` |
 | Business | `AMOUNT_MISMATCH`, `RECEIVER_MISMATCH`, `TRANSACTION_MISMATCH`, `TOO_OLD`, `TIME_UNAVAILABLE`, `TIME_IN_FUTURE`, `DUPLICATE`, `DUPLICATE_STORE_ERROR` |
 
-Fallback rules: timeout / network / 5xx → next provider; any 4xx (including 429), "not found" or "pending" → stop.
+Fallback rules: timeout / network / 5xx / malformed or incomplete answer → next provider; a 4xx rejection (including
+429), "not found" or "pending" → stop. SlipOK reports errors as codes in the body: its documented codes keep their
+meaning whatever the HTTP status, and code `1009` (bank system unavailable) moves on to the next provider even on a 4xx.
 Each slip type is only sent to providers that support it. Missing data fails closed (for example `maxAge` without a
 transfer time gives `TIME_UNAVAILABLE`). Provider confirmations must include a transaction reference matching the
 submitted QR and a positive confirmed amount; an absent reference or nonpositive amount gives `ERROR` + `PROVIDER_ERROR`, and a differing reference or sending bank gives
@@ -344,6 +348,8 @@ slipverify:
 
 - `bill-cutoff` ใส่วันที่ในเดือน (`13`) หรือวันที่ตัดรอบหน้า (`13/11/2026`, `2026-11-13`) แปลว่ารีเซ็ตทุกวันที่ 13 เวลา 00:00
   ตาม `bill-zone` ถ้าวันตัดรอบเกินจำนวนวันของเดือน (เช่น 31 ในเดือนเมษายน) จะใช้วันสุดท้ายของเดือน และใช้ปี ค.ศ.
+- ถ้าสร้าง `BillingCycle` เองใน Java ให้ระบุเขตเวลา เช่น `BillingCycle.parse("13", ZoneId.of("Asia/Bangkok"))`
+  หากไม่ระบุจะใช้ UTC ทำให้รอบบิลรีเซ็ตเวลา 07:00 ตามเวลาไทย (สตาร์เตอร์ใช้ `bill-zone` ให้อัตโนมัติ)
 - เมื่อผู้ให้บริการถึงลิมิตจะไม่ถูกเรียก ระบบสลับไปรายถัดไปใน `provider-order` หรือคืน `QUOTA_CAPPED` (ไม่เรียกผู้ให้บริการ จึงไม่เสียเงิน)
 - ตัวนับอยู่ในแต่ละ JVM หากรันหลายเครื่องให้แบ่งโควตา หรือประกาศ bean `QuotaGuard` เอง (มีลำดับก่อน)
   ตั้ง `max-per-cycle` โดยไม่มี `bill-cutoff` หรือใส่วันที่ผิดรูปแบบ แอปจะไม่สตาร์ท

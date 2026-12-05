@@ -20,6 +20,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Dependencies: Spring Boot 4.1.1 → 4.2.0 (starter BOM), Gson 2.14.0 → 2.15.0 (`provider-common`), Lettuce
   7.8.0.RELEASE → 7.9.0.RELEASE (`store-redis`). Build only: Gradle 9.8.1 → 9.9.2, Spotless 8.10.4 → 8.12.0,
   Dokka 2.2.0 → 2.3.0.
+- `slipverify-provider-easyslip` and `slipverify-provider-slipok` expose `slipverify-provider-common` as an API
+  dependency (compile scope in the POM), because their public constructors take `ProviderHttp`.
 
 ### Fixed
 
@@ -39,6 +41,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Order the starter after Spring Boot 4's metrics auto-configuration
   (`org.springframework.boot.micrometer.metrics.autoconfigure`), so `MicrometerSlipMetrics` binds to the
   auto-configured `MeterRegistry` instead of silently falling back to no-op metrics.
+- Reject provider API keys that cannot be sent in an HTTP header (line breaks, control characters, characters outside
+  Latin-1) when the config is built, without quoting the key. Before, every request failed with the JDK's error,
+  which quoted the key. A refused secret header never echoes its value.
+- SlipOK: an undocumented error code on an HTTP 5xx is `UNAVAILABLE` (next provider) instead of a rejection that
+  stopped the fallback chain.
+- SlipOK: an explicit `data.success: false` on HTTP 200 is no longer accepted as a confirmation; a missing flag is
+  still accepted.
+- EasySlip: with `checkDuplicate` on, an answer without a boolean `data.isDuplicate` is `UNAVAILABLE` instead of
+  being read as "not a duplicate".
+- `ConfiguredQuotaGuard` moves to a new minute or billing round only forwards, so a clock stepping back cannot reset
+  the counts.
+- Starter: `slipverify.web.enabled=true` with `slipverify.enabled=false` no longer fails startup; the example endpoint
+  and its size limit are registered only when a `SlipVerificationService` bean exists.
+- README: `BillingCycle` without a zone uses UTC (a 07:00 Bangkok reset); fallback rules now describe SlipOK's body
+  codes, including `1009`.
 
 ## [0.1.2] - 2026-10-13
 
