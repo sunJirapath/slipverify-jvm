@@ -23,14 +23,15 @@ codes**. Java-friendly API, Spring Boot starter included. ตรวจสลิ�
 
 ### Install
 
-Latest version: **0.1.2**, available on Maven Central. Group `io.github.sunjirapath.slipverify`, artifacts
+The snippets below use **0.2.0**, the next release (see [CHANGELOG](CHANGELOG.md)). Until 0.2.0 appears on Maven
+Central, the latest published version is **0.1.2**. Group `io.github.sunjirapath.slipverify`, artifacts
 `slipverify-core`, `slipverify-provider-slipok`, `slipverify-provider-easyslip`, `slipverify-image-zxing`,
 `slipverify-store-redis`, `slipverify-spring-boot-starter` (see [Modules](#modules)).
 
 ```kotlin
 // Gradle (Kotlin DSL)
 dependencies {
-    implementation("io.github.sunjirapath.slipverify:slipverify-core:0.1.2")
+    implementation("io.github.sunjirapath.slipverify:slipverify-core:0.2.0")
 }
 ```
 
@@ -39,7 +40,7 @@ dependencies {
 <dependency>
   <groupId>io.github.sunjirapath.slipverify</groupId>
   <artifactId>slipverify-core</artifactId>
-  <version>0.1.2</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -86,8 +87,8 @@ flowchart LR
 
 ```kotlin
 dependencies {
-    implementation("io.github.sunjirapath.slipverify:slipverify-spring-boot-starter:0.1.2")
-    implementation("io.github.sunjirapath.slipverify:slipverify-provider-easyslip:0.1.2")
+    implementation("io.github.sunjirapath.slipverify:slipverify-spring-boot-starter:0.2.0")
+    implementation("io.github.sunjirapath.slipverify:slipverify-provider-easyslip:0.2.0")
     // optional: slipverify-provider-slipok, slipverify-store-redis
 }
 ```
@@ -287,7 +288,8 @@ This project is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](N
 
 ### ติดตั้ง
 
-เวอร์ชันล่าสุด **0.1.2** บน Maven Central (เช่น `io.github.sunjirapath.slipverify:slipverify-core:0.1.2`; รายชื่อ artifact ดูที่ [Modules](#modules))
+ตัวอย่างใช้เวอร์ชัน **0.2.0** ซึ่งเป็นรุ่นถัดไป (ดู [CHANGELOG](CHANGELOG.md)) เช่น `io.github.sunjirapath.slipverify:slipverify-core:0.2.0`
+ระหว่างที่ 0.2.0 ยังไม่ขึ้น Maven Central รุ่นล่าสุดที่เผยแพร่แล้วคือ **0.1.2** (รายชื่อ artifact ดูที่ [Modules](#modules))
 รองรับผู้ให้บริการ EasySlip และ SlipOK ส่วน RDCW จะเพิ่มเมื่อมีเอกสารรูปแบบผลลัพธ์ที่สำเร็จ
 
 > **ข้อสงวนสิทธิ์:** โปรเจกต์นี้ไม่มีส่วนเกี่ยวข้องหรือได้รับการรับรองจากธนาคารหรือผู้ให้บริการตรวจสลิปรายใด

@@ -6,9 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
 - Optional `ReservationQuotaGuard` / `QuotaReservation` API to associate each provider call with its own quota refund.
+
+### Changed
+
+- **Behaviour change (reason for 0.2.0 instead of 0.1.3):** `ConfiguredQuotaGuard.settle(provider, Charge.NO)` no
+  longer gives a unit back, so direct `tryReserve` / `settle` callers keep free answers counted. Use
+  `reserve(provider)` and settle the returned `QuotaReservation` to refund free calls. The reservation API is additive.
+- Dependencies: Spring Boot 4.1.1 → 4.2.0 (starter BOM), Gson 2.14.0 → 2.15.0 (`provider-common`), Lettuce
+  7.8.0.RELEASE → 7.9.0.RELEASE (`store-redis`). Build only: Gradle 9.8.1 → 9.9.2, Spotless 8.10.4 → 8.12.0,
+  Dokka 2.2.0 → 2.3.0.
 
 ### Fixed
 
@@ -104,3 +115,8 @@ First release.
 ### Fixed
 
 - `gradlew` and the release scripts are executable in git (CI failed with exit code 126 on Linux).
+
+[Unreleased]: https://github.com/sunJirapath/slipverify-jvm/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/sunJirapath/slipverify-jvm/compare/v0.1.2...v0.2.0
+[0.1.2]: https://github.com/sunJirapath/slipverify-jvm/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/sunJirapath/slipverify-jvm/releases/tag/v0.1.1
