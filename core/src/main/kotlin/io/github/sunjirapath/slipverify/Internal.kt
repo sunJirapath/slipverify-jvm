@@ -3,6 +3,7 @@ package io.github.sunjirapath.slipverify
 import io.github.sunjirapath.promptparse.PromptParse
 import io.github.sunjirapath.promptparse.SlipVerify
 import java.security.MessageDigest
+import java.text.Normalizer
 
 /** A slip QR understood offline. */
 internal class ParsedSlip(
@@ -59,7 +60,10 @@ internal object SlipPayloads {
 
 internal object ReceiverMatcher {
     private const val MIN_KNOWN_DIGITS = 3
-    private val TITLES = listOf("นางสาว", "น.ส.", "นาย", "นาง", "miss", "mrs.", "mrs", "mr.", "mr", "ms.", "ms")
+    private val THAI_TITLES = listOf("นางสาว", "น.ส.", "นาย", "นาง")
+
+    /** Stripped only as a whole word (followed by a space, a dot or nothing), so "Missy" keeps its letters. */
+    private val LATIN_TITLES = listOf("miss", "mrs", "mr", "ms")
 
     /**
      * Compares the expected suffix against a possibly masked account (`xxx-x-x1234-x`). The suffix may end anywhere
@@ -107,14 +111,22 @@ internal object ReceiverMatcher {
         return have.contains(want) || (have.length >= 3 && want.contains(have))
     }
 
-    private fun normalize(value: String): String {
-        var s = value.trim().lowercase()
-        for (t in TITLES) {
-            if (s.startsWith(t)) {
-                s = s.removePrefix(t)
-                break
-            }
+    private fun stripTitle(s: String): String {
+        THAI_TITLES.firstOrNull { s.startsWith(it) }?.let { return s.removePrefix(it) }
+        for (t in LATIN_TITLES) {
+            if (!s.startsWith(t)) continue
+            val next = s.getOrNull(t.length)
+            if (next == null || next == '.' || next.isWhitespace()) return s.substring(t.length)
         }
+        return s
+    }
+
+    private fun normalize(value: String): String {
+        // NFC: a precomposed and a decomposed "é" are the same name, and Thai marks typed in either order (tone mark
+        // before or after a vowel below) end up in one canonical order. It runs after lowercase(), whose output may
+        // no longer be NFC ("J" + caron has no precomposed capital, but lowercase "ǰ" has one), so names that differ
+        // only in case still match.
+        val s = stripTitle(Normalizer.normalize(value.trim().lowercase(), Normalizer.Form.NFC))
         return s.filter { c ->
             c.isLetterOrDigit() ||
                 when (Character.getType(c)) {

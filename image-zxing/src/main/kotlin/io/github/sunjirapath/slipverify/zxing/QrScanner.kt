@@ -27,24 +27,34 @@ internal class QrScanner(
     var slip: String? = null
         private set
 
+    // No ALSO_INVERTED: the QR readers used here ignore it (only MultiFormatReader reads it), see invertedVariants.
     private val hints =
         mapOf(
             DecodeHintType.TRY_HARDER to true,
             DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
-            DecodeHintType.ALSO_INVERTED to true,
         )
 
     /** @return true once a slip QR was found. Honors thread interruption (the decode timeout). */
-    fun scan(image: BufferedImage): Boolean {
-        for (variant in variants(image)) {
+    fun scan(image: BufferedImage): Boolean =
+        search(variants(image), inverted = false) || search(invertedVariants(image), inverted = true)
+
+    private fun search(
+        variants: Sequence<() -> BufferedImage>,
+        inverted: Boolean,
+    ): Boolean {
+        for (variant in variants) {
             if (Thread.currentThread().isInterrupted) throw InterruptedException()
-            if (tryVariant(variant())) return true
+            if (tryVariant(variant(), inverted)) return true
         }
         return false
     }
 
-    private fun tryVariant(img: BufferedImage): Boolean {
-        val source: LuminanceSource = BufferedImageLuminanceSource(img)
+    private fun tryVariant(
+        img: BufferedImage,
+        inverted: Boolean,
+    ): Boolean {
+        val plain: LuminanceSource = BufferedImageLuminanceSource(img)
+        val source = if (inverted) plain.invert() else plain
         for (binarizer in listOf(::HybridBinarizer, ::GlobalHistogramBinarizer)) {
             val bitmap = BinaryBitmap(binarizer(source))
             for (text in decode(bitmap)) {
@@ -100,6 +110,17 @@ internal class QrScanner(
             yield { scaleBy(crop(src, 0.0, 0.5, 1.0, 0.5), 2.0, limits) }
             for (quarter in 1..3) yield { rotate(src, quarter) }
             yield { rotate(stretchContrast(src), 1) }
+        }
+
+    /**
+     * Light modules on a dark background (dark-mode screenshots). Tried with inverted luminance only after every
+     * normal variant failed, and only on the cheap variants, so ordinary slips cost nothing extra.
+     */
+    internal fun invertedVariants(src: BufferedImage): Sequence<() -> BufferedImage> =
+        sequence {
+            yield { src }
+            if (maxOf(src.width, src.height) > LARGE) yield { scaleTo(src, LARGE, limits) }
+            yield { stretchContrast(src) }
         }
 
     private companion object {

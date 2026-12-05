@@ -12,6 +12,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.http.HttpStatus
@@ -146,13 +147,18 @@ public class RequestSizeLimitFilter(
     override fun shouldNotFilter(request: HttpServletRequest): Boolean = request.method != "POST"
 }
 
+/**
+ * Registers the example controller and its size-limit filter. Both need a [SlipVerificationService], so nothing is
+ * registered when there is none (for example `slipverify.enabled=false`) instead of failing startup.
+ */
 @AutoConfiguration(after = [SlipVerifyAutoConfiguration::class])
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnClass(RestController::class)
 @ConditionalOnProperty(prefix = "slipverify.web", name = ["enabled"], havingValue = "true")
+@ConditionalOnBean(SlipVerificationService::class)
+@EnableConfigurationProperties(SlipVerifyProperties::class)
 public class SlipVerifyWebAutoConfiguration {
     @Bean
-    @ConditionalOnBean(SlipVerificationService::class)
     public fun slipVerifyController(service: SlipVerificationService): SlipVerifyController =
         SlipVerifyController(service)
 

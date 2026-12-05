@@ -39,6 +39,8 @@ public class EasySlipConfig
 
         init {
             require(apiKey.isNotBlank()) { "EasySlip apiKey must not be blank" }
+            // The JDK would refuse it on every request with an error that quotes the key.
+            require(isHeaderValue(apiKey)) { "EasySlip apiKey contains characters not allowed in an HTTP header" }
             require(!requestTimeout.isNegative && !requestTimeout.isZero) { "requestTimeout must be positive" }
             require(!connectTimeout.isNegative && !connectTimeout.isZero) { "connectTimeout must be positive" }
             val uri = URI.create(baseUrl)
@@ -112,7 +114,7 @@ public class EasySlipProvider
             HttpRequest
                 .newBuilder(URI.create(config.baseUrl.trimEnd('/') + path))
                 .timeout(config.requestTimeout)
-                .header("Authorization", "Bearer " + config.apiKey())
+                .secretHeader("Authorization", "Bearer " + config.apiKey())
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
                 .header("User-Agent", "slipverify-jvm")
@@ -137,6 +139,10 @@ public class EasySlipProvider
             type: SlipType,
         ): ProviderOutcome {
             if (Json.bool(json, "success") != true) return ProviderOutcome.unavailable(ReasonCode.PROVIDER_ERROR)
+            // With checkDuplicate on, an answer without a boolean `isDuplicate` cannot rule out a repeat: fail safe.
+            if (config.checkDuplicate && Json.bool(json, "data", "isDuplicate") == null) {
+                return ProviderOutcome.unavailable(ReasonCode.PROVIDER_ERROR)
+            }
             val slip =
                 when (type) {
                     SlipType.BOT_STANDARD -> bankSlip(json)
