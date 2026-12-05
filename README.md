@@ -47,7 +47,7 @@ dependencies {
 Providers: EasySlip and SlipOK. RDCW is planned once its success response is documented
 (see [docs/RESEARCH.md](docs/RESEARCH.md)).
 
-The Spring Boot starter targets Spring Boot 4 / Java 17 (built and tested against 4.1). On Spring Boot 3 or an app that
+The Spring Boot starter targets Spring Boot 4 / Java 17 (built and tested against 4.2). On Spring Boot 3 or an app that
 wires its own beans, use `slipverify-core` plus a provider module directly: they are plain libraries with no Spring
 dependency.
 
@@ -120,6 +120,14 @@ class PayController {
 
 ### Quick start: plain Java
 
+```kotlin
+dependencies {
+    implementation("io.github.sunjirapath.slipverify:slipverify-core:0.2.0")
+    implementation("io.github.sunjirapath.slipverify:slipverify-image-zxing:0.2.0")       // ZxingQrExtractor
+    implementation("io.github.sunjirapath.slipverify:slipverify-provider-easyslip:0.2.0") // EasySlipProvider
+}
+```
+
 ```java
 SlipVerifier verifier = SlipVerifier.builder()
     .qrExtractor(new ZxingQrExtractor())                                   // needed for imageBase64
@@ -158,7 +166,10 @@ SlipVerifier verifier = SlipVerifier.builder()
 ```
 
 `Charge.NO` means the provider documents that answer as free, so the reservation can be returned; `YES` and `UNKNOWN`
-(for example a timeout) keep it. A guard that throws is treated as "cap reached" because failing open would spend money.
+(for example a timeout) keep it. SlipOK marks its documented free answers (such as not found, pending, or a request
+that never reached it) as `NO`. EasySlip's documentation does not say which answers are free, so every EasySlip
+request keeps its unit, even one that never reached the API; only a TrueMoney slip without an image, which is never
+sent, is `NO`. A guard that throws is treated as "cap reached" because failing open would spend money.
 Make `tryReserve` atomic (one conditional `UPDATE`, or `INCR` with a limit) so concurrent requests cannot overshoot.
 
 ### Provider URL, request limits and billing round
@@ -186,17 +197,20 @@ slipverify:
   every 13th" at 00:00 in `bill-zone`. A cutoff past the end of a short month (31 in April) falls on the last day. Use
   the Gregorian year, not the Buddhist-era year.
 - Once a provider reaches a limit it is not asked; the verifier moves to the next provider in `provider-order`, or
-  reports `QUOTA_CAPPED` when none is left (the provider is not asked, so no money is spent). Answers the provider documents as free give the unit back.
+  reports `ERROR` + `QUOTA_CAPPED` when none is left (the provider is not asked, so no money is spent). Answers the
+  provider documents as free give the unit back (SlipOK only; see `Charge.NO` above).
 - Counts are kept per JVM. With several instances give each its share, or define your own `QuotaGuard` bean (it takes
   priority). A per-cycle limit without `bill-cutoff`, or an unreadable cutoff, fails startup.
 - Plain Java: `new ConfiguredQuotaGuard(Map.of("slipok", new ProviderLimit(500L, 30L)), Map.of("slipok", BillingCycle.parse("13", ZoneId.of("Asia/Bangkok"))))`.
   Pass the zone: without it `BillingCycle.parse` and `new BillingCycle(day)` use UTC, so a Thai round would reset at
   07:00 Bangkok time. The starter passes `bill-zone` (default `Asia/Bangkok`).
-- `SlipVerifier` settles each `ConfiguredQuotaGuard` reservation with its original minute and billing cycle, so a
-  late free response cannot refund another period. Existing custom `QuotaGuard` implementations keep their two-method
-  contract. Direct callers of the built-in guard should use `QuotaReservation reservation = guard.reserve("slipok")`
-  (`null` means capped), then `reservation.settle(charge)`. Its legacy `tryReserve` / `settle(provider, charge)` path
+- Since 0.2.0, `SlipVerifier` settles each `ConfiguredQuotaGuard` reservation with its original minute and billing
+  cycle, so a late free response cannot refund another period. Existing custom `QuotaGuard` implementations keep their
+  two-method contract. Direct callers of the built-in guard should use the reservation API added in 0.2.0
+  (`ReservationQuotaGuard`, `QuotaReservation`): `QuotaReservation reservation = guard.reserve("slipok")` (`null`
+  means capped), then `reservation.settle(charge)`. Its legacy `tryReserve` / `settle(provider, charge)` path
   conservatively counts attempts, including free answers, because the provider name alone cannot identify a refund.
+  0.1.2 has only the legacy path.
 - Receiver `accountSuffix` is an untyped identifier check. EasySlip uses the bank account when present, otherwise
   the PromptPay proxy account (such as a phone number); TrueMoney uses the wallet phone. A matching proxy does not
   override a conflicting bank account. Configure the expected suffix for the identifier actually returned.
@@ -278,7 +292,7 @@ Sources and open questions: [docs/RESEARCH.md](docs/RESEARCH.md).
 ### Build and contribute
 
 ```
-./gradlew check        # format, detekt, tests, API check, 90% coverage
+./gradlew check        # format, detekt, tests, API check, coverage (90% per module; store-redis 60%)
 ```
 
 Gradle verifies downloaded dependencies against the committed SHA-256 metadata and pins the wrapper distribution
@@ -353,9 +367,10 @@ slipverify:
 - เมื่อผู้ให้บริการถึงลิมิตจะไม่ถูกเรียก ระบบสลับไปรายถัดไปใน `provider-order` หรือคืน `QUOTA_CAPPED` (ไม่เรียกผู้ให้บริการ จึงไม่เสียเงิน)
 - ตัวนับอยู่ในแต่ละ JVM หากรันหลายเครื่องให้แบ่งโควตา หรือประกาศ bean `QuotaGuard` เอง (มีลำดับก่อน)
   ตั้ง `max-per-cycle` โดยไม่มี `bill-cutoff` หรือใส่วันที่ผิดรูปแบบ แอปจะไม่สตาร์ท
-- `SlipVerifier` คืนโควตาฟรีตามรอบบิลและนาทีที่จองไว้ แม้คำตอบกลับมาข้ามรอบ ผู้เรียก `ConfiguredQuotaGuard` โดยตรง
-  ควรใช้ `reserve(provider)` แล้วเรียก `settle(charge)` บน receipt ที่ได้ (`null` คือเต็ม) เมธอดเดิม `tryReserve` /
-  `settle(provider, charge)` จะนับทุกครั้งรวมคำตอบฟรี เพราะชื่อ provider อย่างเดียวระบุการจองเดิมไม่ได้
+- ตั้งแต่ 0.2.0 `SlipVerifier` คืนโควตาฟรีตามรอบบิลและนาทีที่จองไว้ แม้คำตอบกลับมาข้ามรอบ ผู้เรียก `ConfiguredQuotaGuard` โดยตรง
+  ควรใช้ `reserve(provider)` (API ใหม่ใน 0.2.0) แล้วเรียก `settle(charge)` บน receipt ที่ได้ (`null` คือเต็ม) เมธอดเดิม `tryReserve` /
+  `settle(provider, charge)` จะนับทุกครั้งรวมคำตอบฟรี เพราะชื่อ provider อย่างเดียวระบุการจองเดิมไม่ได้ (0.1.2 มีแต่เมธอดเดิม)
+- คำตอบที่คืนโควตาได้ (`Charge.NO`) มีเฉพาะของ SlipOK ที่เอกสารระบุว่าฟรี ส่วน EasySlip ทุกคำขอจะนับโควตาเสมอ (ยกเว้นสลิป TrueMoney ที่ไม่มีรูป ซึ่งไม่ถูกส่ง)
 - `accountSuffix` เทียบรหัสผู้รับโดยไม่แยกชนิด EasySlip ใช้บัญชีธนาคารก่อน หากไม่มีจึงใช้ proxy PromptPay เช่น เบอร์โทร
   ถ้ามีบัญชีธนาคารที่ไม่ตรง proxy ที่ตรงจะไม่ทำให้ผ่าน ต้องตั้ง suffix ให้ตรงกับรหัสที่ provider ส่งกลับ
 

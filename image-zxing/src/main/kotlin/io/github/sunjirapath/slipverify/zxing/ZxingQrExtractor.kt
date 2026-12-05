@@ -3,6 +3,7 @@ package io.github.sunjirapath.slipverify.zxing
 import io.github.sunjirapath.slipverify.ExtractionResult
 import io.github.sunjirapath.slipverify.QrExtractor
 import io.github.sunjirapath.slipverify.ReasonCode
+import java.time.Duration
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.RejectedExecutionException
@@ -52,8 +53,10 @@ public class ZxingQrExtractor
                     val failure = if (scanner.found.isEmpty()) ReasonCode.NO_QR_FOUND else null
                     ExtractionResult(scanner.found.toList(), scanner.slip, failure, bytes.copyOf())
                 }
+            // Nanoseconds, capped at Long.MAX_VALUE: toMillis() overflows for huge timeouts and truncates tiny ones to 0.
+            val timeoutNanos = limits.decodeTimeout.coerceAtMost(Duration.ofNanos(Long.MAX_VALUE)).toNanos()
             return try {
-                future.get(limits.decodeTimeout.toMillis(), TimeUnit.MILLISECONDS)
+                future.get(timeoutNanos, TimeUnit.NANOSECONDS)
             } catch (
                 @Suppress("SwallowedException") e: TimeoutException,
             ) {

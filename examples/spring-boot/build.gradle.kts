@@ -20,4 +20,10 @@ dependencies {
 
 application { mainClass = "io.github.sunjirapath.slipverify.examples.spring.DemoApplication" }
 
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    // The tests expect no provider. A developer's EASYSLIP_API_KEY (or SLIPVERIFY_* override) must not turn them into
+    // paid calls: system properties outrank both the environment and application.yml.
+    systemProperty("slipverify.easyslip.api-key", "")
+    systemProperty("slipverify.slipok.api-key", "")
+}

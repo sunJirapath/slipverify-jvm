@@ -56,6 +56,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   and its size limit are registered only when a `SlipVerificationService` bean exists.
 - README: `BillingCycle` without a zone uses UTC (a 07:00 Bangkok reset); fallback rules now describe SlipOK's body
   codes, including `1009`.
+- Compare receiver names after Unicode NFC normalisation, so a precomposed and a decomposed accent, or Thai marks
+  typed in a different order, are the same name. A decomposed accent no longer matches the unaccented spelling.
+- A slip that one provider cannot check while another provider is capped is `ERROR` with `QUOTA_CAPPED` (was
+  `UNVERIFIED`): the capped provider could have checked it. Without a cap the status is unchanged.
+- Settle a quota reservation (as `Charge.UNKNOWN`) also when a provider throws an `Error` or a checked exception;
+  the throwable still propagates.
+- `ProviderHttp.send` no longer throws when the `HttpClient` refuses a request synchronously; it reports
+  `PROVIDER_ERROR` without quoting the exception message.
+- SlipOK `quota()`: a count that is fractional or does not fit an `Int` gives `null` instead of a truncated or
+  wrapped number.
+- `image-zxing`: find inverted (light-on-dark) QR codes. The `ALSO_INVERTED` hint had no effect with the QR readers
+  used; a short inverted pass now runs only after every normal variant failed.
+- `image-zxing`: a very long `decodeTimeout` no longer overflows, and a sub-millisecond one is kept in nanoseconds.
+- `store-redis`: a TTL under 1 ms is sent as `PX 1` instead of `PX 0`, which Redis rejects.
+- `examples/spring-boot`: the tests blank both provider keys, so a developer's `EASYSLIP_API_KEY` cannot turn them
+  into paid calls.
+- Release workflow: re-running it after a partial failure leaves an existing GitHub release unchanged instead of
+  failing.
+- Docs: README states the free-answer (`Charge.NO`) rules per provider (every EasySlip request counts), Spring Boot
+  4.2, the modules the Kotlin and plain-Java quick starts need, the 0.2.0 reservation API and the
+  store-redis 60% coverage gate; the PR template lists `core`'s real runtime dependencies.
 
 ## [0.1.2] - 2026-10-13
 

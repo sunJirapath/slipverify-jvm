@@ -12,6 +12,7 @@ import io.github.sunjirapath.slipverify.provider.HttpResult
 import io.github.sunjirapath.slipverify.provider.Json
 import io.github.sunjirapath.slipverify.provider.ProviderHttp
 import io.github.sunjirapath.slipverify.provider.ThaiTime
+import java.math.BigDecimal
 import java.net.URI
 import java.net.http.HttpRequest
 import java.time.Duration
@@ -155,14 +156,24 @@ public class SlipOkProvider
             val json = Json.parseObject(result.body)
             if (Json.bool(json, "success") != true) return null
             val data = Json.obj(json, "data")
-            val remaining = Json.decimal(data, "quota")?.toInt() ?: return null
-            return SlipOkQuota(
-                remaining = remaining,
-                overQuota = Json.decimal(data, "overQuota")?.toInt() ?: 0,
-                specialRemaining = Json.decimal(data, "specialQuota")?.toInt() ?: 0,
-                endDate = parseDate(Json.string(data, "endDate")),
-            )
+            val remaining = Json.decimal(data, "quota")?.let(::exactInt) ?: return null
+            val overQuota = optionalCount(Json.decimal(data, "overQuota")) ?: return null
+            val special = optionalCount(Json.decimal(data, "specialQuota")) ?: return null
+            return SlipOkQuota(remaining, overQuota, special, parseDate(Json.string(data, "endDate")))
         }
+
+        /** 0 when absent; `null` (a malformed answer) when present but not a whole number that fits an Int. */
+        private fun optionalCount(value: BigDecimal?): Int? = if (value == null) 0 else exactInt(value)
+
+        /** The exact Int value, or `null` for a fraction or a number out of range (toInt() would wrap or truncate). */
+        private fun exactInt(value: BigDecimal): Int? =
+            try {
+                value.intValueExact()
+            } catch (
+                @Suppress("SwallowedException") e: ArithmeticException,
+            ) {
+                null
+            }
 
         private fun parseDate(raw: String?): LocalDate? =
             try {

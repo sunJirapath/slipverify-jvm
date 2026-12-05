@@ -3,6 +3,7 @@ package io.github.sunjirapath.slipverify
 import io.github.sunjirapath.promptparse.PromptParse
 import io.github.sunjirapath.promptparse.SlipVerify
 import java.security.MessageDigest
+import java.text.Normalizer
 
 /** A slip QR understood offline. */
 internal class ParsedSlip(
@@ -121,7 +122,9 @@ internal object ReceiverMatcher {
     }
 
     private fun normalize(value: String): String {
-        val s = stripTitle(value.trim().lowercase())
+        // NFC first: a precomposed and a decomposed "é" are the same name, and Thai marks typed in either order
+        // (tone mark before or after a vowel below) end up in one canonical order.
+        val s = stripTitle(Normalizer.normalize(value, Normalizer.Form.NFC).trim().lowercase())
         return s.filter { c ->
             c.isLetterOrDigit() ||
                 when (Character.getType(c)) {
