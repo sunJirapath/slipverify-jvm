@@ -122,9 +122,11 @@ internal object ReceiverMatcher {
     }
 
     private fun normalize(value: String): String {
-        // NFC first: a precomposed and a decomposed "é" are the same name, and Thai marks typed in either order
-        // (tone mark before or after a vowel below) end up in one canonical order.
-        val s = stripTitle(Normalizer.normalize(value, Normalizer.Form.NFC).trim().lowercase())
+        // NFC: a precomposed and a decomposed "é" are the same name, and Thai marks typed in either order (tone mark
+        // before or after a vowel below) end up in one canonical order. It runs after lowercase(), whose output may
+        // no longer be NFC ("J" + caron has no precomposed capital, but lowercase "ǰ" has one), so names that differ
+        // only in case still match.
+        val s = stripTitle(Normalizer.normalize(value.trim().lowercase(), Normalizer.Form.NFC))
         return s.filter { c ->
             c.isLetterOrDigit() ||
                 when (Character.getType(c)) {

@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** Regression tests for the P3 review findings on the verifier and receiver matching. */
@@ -37,6 +38,20 @@ class VerifierHardeningTest {
                 SlipRequest(payload = Slips.standard(), expectedReceiver = ReceiverRule("1234", toneFirst)),
             )
         assertEquals(VerificationStatus.VALID, result.status)
+    }
+
+    @Test
+    fun `names that differ only in case still match after NFC`() {
+        val caron = cp(0x30C)
+        // "J" + caron has no precomposed capital, while its lowercase form has one (U+01F0).
+        val spellings = listOf("J${caron}an", "j${caron}an", cp(0x1F0) + "an", "J${caron}AN")
+        for (expected in spellings) {
+            for (actual in spellings) {
+                assertTrue(ReceiverMatcher.nameMatches(expected, "Mr. $actual Smith"), "$expected ~ $actual")
+            }
+        }
+        assertTrue(ReceiverMatcher.nameMatches("JOS" + cp(0xC9), "jose$acute"))
+        assertTrue(ReceiverMatcher.nameMatches("JOSE$acute", "Jos" + cp(0xE9)))
     }
 
     @Test
@@ -129,6 +144,51 @@ class VerifierHardeningTest {
             assertEquals(expected, thrown)
             assertEquals(listOf(Charge.UNKNOWN), charges, expected.javaClass.simpleName)
         }
+    }
+
+    private fun settlingWith(onSettle: (Charge) -> Unit) =
+        object : ReservationQuotaGuard {
+            override fun reserve(provider: String): QuotaReservation = QuotaReservation { onSettle(it) }
+
+            override fun tryReserve(provider: String): Boolean = error("not used")
+
+            override fun settle(
+                provider: String,
+                charge: Charge,
+            ): Unit = error("not used")
+        }
+
+    @Test
+    fun `a failing settlement never hides the provider's own throwable`() {
+        val providerFailures: List<() -> Throwable> = listOf({ AssertionError("provider") }, { IOException("provider") })
+        val settleFailures: List<() -> Throwable> =
+            listOf({ AssertionError("settle") }, { IOException("settle") }, { IllegalStateException("settle") })
+        for (providerFailure in providerFailures) {
+            for (settleFailure in settleFailures) {
+                val primary = providerFailure()
+                val secondary = settleFailure()
+                val guard = settlingWith { throw secondary }
+                val thrown = assertFailsWith<Throwable> { verifyWith(guard, FakeProvider("p") { throw primary }) }
+                val label = "${primary.javaClass.simpleName} then ${secondary.javaClass.simpleName}"
+                assertSame(primary, thrown, label)
+                assertEquals(listOf(secondary), thrown.suppressed.toList(), label)
+            }
+        }
+    }
+
+    @Test
+    fun `a settlement rethrowing the provider's own throwable does not suppress it into itself`() {
+        val shared = AssertionError("shared")
+        val charges = mutableListOf<Charge>()
+        val guard =
+            settlingWith {
+                charges += it
+                throw shared
+            }
+        val thrown = assertFailsWith<AssertionError> { verifyWith(guard, FakeProvider("p") { throw shared }) }
+        assertSame(shared, thrown)
+        assertTrue(thrown.suppressed.isEmpty())
+        assertEquals(listOf(Charge.UNKNOWN), charges)
     }
 
     @Test

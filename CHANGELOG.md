@@ -57,11 +57,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - README: `BillingCycle` without a zone uses UTC (a 07:00 Bangkok reset); fallback rules now describe SlipOK's body
   codes, including `1009`.
 - Compare receiver names after Unicode NFC normalisation, so a precomposed and a decomposed accent, or Thai marks
-  typed in a different order, are the same name. A decomposed accent no longer matches the unaccented spelling.
+  typed in a different order, are the same name. Normalisation runs after lowercasing, so names that differ only
+  in case still match. A decomposed accent no longer matches the unaccented spelling.
 - A slip that one provider cannot check while another provider is capped is `ERROR` with `QUOTA_CAPPED` (was
   `UNVERIFIED`): the capped provider could have checked it. Without a cap the status is unchanged.
 - Settle a quota reservation (as `Charge.UNKNOWN`) also when a provider throws an `Error` or a checked exception;
-  the throwable still propagates.
+  the provider's throwable still propagates, and a settlement failure is attached to it as suppressed instead of
+  replacing it.
 - `ProviderHttp.send` no longer throws when the `HttpClient` refuses a request synchronously; it reports
   `PROVIDER_ERROR` without quoting the exception message.
 - SlipOK `quota()`: a count that is fractional or does not fit an `Int` gives `null` instead of a truncated or

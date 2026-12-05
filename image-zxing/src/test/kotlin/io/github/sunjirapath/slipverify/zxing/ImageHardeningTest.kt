@@ -85,9 +85,18 @@ class ImageHardeningTest {
     }
 
     @Test
-    fun `a sub-millisecond decode timeout times out instead of failing`() {
-        val extractor = ZxingQrExtractor(ImageLimits(decodeTimeout = Duration.ofNanos(1)))
-        val result = extractor.extract(b64(SlipImages.png(SlipImages.slip(payload))), isSlip)
-        assertEquals(ReasonCode.IMAGE_DECODE_TIMEOUT, result.failure)
+    fun `the decode wait keeps sub-millisecond timeouts and caps huge ones`() {
+        val cases =
+            listOf(
+                Duration.ofNanos(1) to 1L,
+                Duration.ofNanos(999_999) to 999_999L,
+                Duration.ofMillis(1500) to 1_500_000_000L,
+                Duration.ofNanos(Long.MAX_VALUE) to Long.MAX_VALUE,
+                Duration.ofSeconds(Long.MAX_VALUE) to Long.MAX_VALUE,
+                Duration.ofDays(1_000_000_000) to Long.MAX_VALUE,
+            )
+        for ((timeout, nanos) in cases) {
+            assertEquals(nanos, ZxingQrExtractor.timeoutNanos(timeout), "$timeout")
+        }
     }
 }
