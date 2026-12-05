@@ -35,9 +35,17 @@ import org.springframework.core.type.AnnotatedTypeMetadata
 import org.springframework.util.ClassUtils
 import org.springframework.util.StringUtils
 
-/** Wires a [SlipVerifier] from `slipverify.*` properties and whatever providers are on the classpath. */
+/**
+ * Wires a [SlipVerifier] from `slipverify.*` properties and whatever providers are on the classpath.
+ *
+ * Ordered after the metrics auto-configuration so an auto-configured `MeterRegistry` exists when the Micrometer
+ * metrics bean is considered. Spring Boot 4 moved those classes to `spring-boot-micrometer-metrics`; the old actuator
+ * names are kept so the ordering also holds where they still exist.
+ */
 @AutoConfiguration(
     afterName = [
+        "org.springframework.boot.micrometer.metrics.autoconfigure.MetricsAutoConfiguration",
+        "org.springframework.boot.micrometer.metrics.autoconfigure.CompositeMeterRegistryAutoConfiguration",
         "org.springframework.boot.actuate.autoconfigure.metrics.MetricsAutoConfiguration",
         "org.springframework.boot.actuate.autoconfigure.metrics.CompositeMeterRegistryAutoConfiguration",
     ],

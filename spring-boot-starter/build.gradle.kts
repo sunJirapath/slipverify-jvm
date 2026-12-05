@@ -15,6 +15,7 @@ dependencies {
     "testImplementation"(project(":provider-slipok"))
     "testImplementation"(project(":store-redis"))
     "testImplementation"(libs.micrometer.core)
+    "testImplementation"(libs.spring.boot.micrometer.metrics)
     "testImplementation"(libs.spring.boot.starter.web)
     "testImplementation"(libs.spring.boot.starter.test)
     "testImplementation"(libs.wiremock)

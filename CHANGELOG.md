@@ -34,6 +34,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Read EasySlip proxy-only receiving identifiers, while preferring bank accounts when both are returned. The
   existing untyped receiver suffix rule also applies to proxy identifiers; bank and proxy suffixes are not interchangeable.
 - Reject impossible billing dates instead of silently clamping them to a different cutoff day.
+- Strip English titles (`Mr`, `Mrs`, `Ms`, `Miss`) from receiver names only as whole words (followed by a space, a
+  dot or nothing), so names such as "Missy" or "Msomething" keep their letters. Thai titles are unchanged.
+- Order the starter after Spring Boot 4's metrics auto-configuration
+  (`org.springframework.boot.micrometer.metrics.autoconfigure`), so `MicrometerSlipMetrics` binds to the
+  auto-configured `MeterRegistry` instead of silently falling back to no-op metrics.
 
 ## [0.1.2] - 2026-10-13
 

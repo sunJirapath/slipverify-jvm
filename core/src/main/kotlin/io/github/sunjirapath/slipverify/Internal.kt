@@ -59,7 +59,10 @@ internal object SlipPayloads {
 
 internal object ReceiverMatcher {
     private const val MIN_KNOWN_DIGITS = 3
-    private val TITLES = listOf("นางสาว", "น.ส.", "นาย", "นาง", "miss", "mrs.", "mrs", "mr.", "mr", "ms.", "ms")
+    private val THAI_TITLES = listOf("นางสาว", "น.ส.", "นาย", "นาง")
+
+    /** Stripped only as a whole word (followed by a space, a dot or nothing), so "Missy" keeps its letters. */
+    private val LATIN_TITLES = listOf("miss", "mrs", "mr", "ms")
 
     /**
      * Compares the expected suffix against a possibly masked account (`xxx-x-x1234-x`). The suffix may end anywhere
@@ -107,14 +110,18 @@ internal object ReceiverMatcher {
         return have.contains(want) || (have.length >= 3 && want.contains(have))
     }
 
-    private fun normalize(value: String): String {
-        var s = value.trim().lowercase()
-        for (t in TITLES) {
-            if (s.startsWith(t)) {
-                s = s.removePrefix(t)
-                break
-            }
+    private fun stripTitle(s: String): String {
+        THAI_TITLES.firstOrNull { s.startsWith(it) }?.let { return s.removePrefix(it) }
+        for (t in LATIN_TITLES) {
+            if (!s.startsWith(t)) continue
+            val next = s.getOrNull(t.length)
+            if (next == null || next == '.' || next.isWhitespace()) return s.substring(t.length)
         }
+        return s
+    }
+
+    private fun normalize(value: String): String {
+        val s = stripTitle(value.trim().lowercase())
         return s.filter { c ->
             c.isLetterOrDigit() ||
                 when (Character.getType(c)) {
