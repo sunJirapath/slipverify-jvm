@@ -8,6 +8,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.net.http.HttpTimeoutException
 import java.time.Duration
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
@@ -88,6 +89,12 @@ public class ProviderHttp
             ) {
                 cancel()
                 HttpResult.failure(ReasonCode.PROVIDER_TIMEOUT)
+            } catch (
+                @Suppress("SwallowedException") e: CancellationException,
+            ) {
+                // A future cancelled by someone else (a custom client): no answer, and whether it was sent is unknown.
+                cancel()
+                HttpResult.failure(ReasonCode.PROVIDER_ERROR)
             } catch (e: ExecutionException) {
                 when (e.cause) {
                     is HttpConnectTimeoutException -> HttpResult.failure(ReasonCode.PROVIDER_TIMEOUT, notSent = true)

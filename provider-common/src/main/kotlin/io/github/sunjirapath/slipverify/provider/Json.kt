@@ -49,11 +49,16 @@ public object Json {
         vararg path: String,
     ): JsonObject? = get(root, *path)?.takeIf { it.isJsonObject }?.asJsonObject
 
+    /** A JSON string, or a number as its text (some providers send codes as numbers). A boolean is mistyped: `null`. */
     @JvmStatic
     public fun string(
         root: JsonObject?,
         vararg path: String,
-    ): String? = primitive(get(root, *path))?.asString?.takeIf { it.isNotBlank() }
+    ): String? =
+        primitive(get(root, *path))
+            ?.takeUnless { it.isBoolean }
+            ?.asString
+            ?.takeIf { it.isNotBlank() }
 
     @JvmStatic
     public fun bool(

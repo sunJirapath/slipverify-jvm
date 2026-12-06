@@ -62,7 +62,10 @@ internal object ReceiverMatcher {
     private const val MIN_KNOWN_DIGITS = 3
     private val THAI_TITLES = listOf("นางสาว", "น.ส.", "นาย", "นาง")
 
-    /** Stripped only as a whole word (followed by a space, a dot or nothing), so "Missy" keeps its letters. */
+    /**
+     * Stripped only as a whole word (followed by anything but a letter, digit or mark, or by nothing), so "Missy"
+     * keeps its letters and "Mr, Smith" loses its title.
+     */
     private val LATIN_TITLES = listOf("miss", "mrs", "mr", "ms")
 
     /**
@@ -116,10 +119,20 @@ internal object ReceiverMatcher {
         for (t in LATIN_TITLES) {
             if (!s.startsWith(t)) continue
             val next = s.getOrNull(t.length)
-            if (next == null || next == '.' || next.isWhitespace()) return s.substring(t.length)
+            if (next == null || !(next.isLetterOrDigit() || isMark(next))) return s.substring(t.length)
         }
         return s
     }
+
+    private fun isMark(c: Char): Boolean =
+        when (Character.getType(c)) {
+            Character.NON_SPACING_MARK.toInt(),
+            Character.COMBINING_SPACING_MARK.toInt(),
+            Character.ENCLOSING_MARK.toInt(),
+            -> true
+
+            else -> false
+        }
 
     private fun normalize(value: String): String {
         // NFC: a precomposed and a decomposed "é" are the same name, and Thai marks typed in either order (tone mark

@@ -84,6 +84,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   (JDK 11 lacks Unicode 11+) were deleted, so two different names could match.
 - Starter: the example endpoint's size limit also applies when `spring.mvc.servlet.path` is set. Before, the filter
   pattern ignored the servlet path, so `/api/slips/verify` read bodies of any size.
+- An English title followed by any punctuation (`Mr,`, `Ms-`) is a title again; the whole-word rule above had
+  accepted only a space or a dot, so a title-only rule `Mr,` matched names containing "mr".
+- `Json.string` returns `null` for a JSON boolean (a mistyped field) instead of the text `"true"`/`"false"`. Numbers
+  still read as their text.
+- `ProviderHttp.send` returns `PROVIDER_ERROR` when the client's response future is cancelled, instead of throwing
+  `CancellationException`.
+- SlipOK `quota()`: an `overQuota` or `specialQuota` that is present but not a number gives `null` instead of 0.
+- SlipOK: `branchId` must be ASCII letters, digits, `-` or `_`. Before, any Unicode letter or digit was accepted, and
+  which ones depended on the JDK version.
 
 ## [0.1.2] - 2026-10-13
 

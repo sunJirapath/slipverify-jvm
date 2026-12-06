@@ -45,8 +45,13 @@ public class SlipOkConfig
             require(apiKey.isNotBlank()) { "SlipOK apiKey must not be blank" }
             // The JDK would refuse it on every request with an error that quotes the key.
             require(isHeaderValue(apiKey)) { "SlipOK apiKey contains characters not allowed in an HTTP header" }
-            require(branchId.isNotEmpty() && branchId.all { it.isLetterOrDigit() || it == '-' || it == '_' }) {
-                "SlipOK branchId must be letters, digits, '-' or '_'"
+            // ASCII only: isLetterOrDigit() also takes Thai or other scripts, and its answer changes with the JDK's
+            // Unicode version, so the same config could build on one JDK and fail on another.
+            require(
+                branchId.isNotEmpty() &&
+                    branchId.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '_' },
+            ) {
+                "SlipOK branchId must be ASCII letters, digits, '-' or '_'"
             }
             require(!requestTimeout.isNegative && !requestTimeout.isZero) { "requestTimeout must be positive" }
             require(!connectTimeout.isNegative && !connectTimeout.isZero) { "connectTimeout must be positive" }
@@ -157,13 +162,22 @@ public class SlipOkProvider
             if (Json.bool(json, "success") != true) return null
             val data = Json.obj(json, "data")
             val remaining = Json.decimal(data, "quota")?.let(::exactInt) ?: return null
-            val overQuota = optionalCount(Json.decimal(data, "overQuota")) ?: return null
-            val special = optionalCount(Json.decimal(data, "specialQuota")) ?: return null
+            val overQuota = optionalCount(data, "overQuota") ?: return null
+            val special = optionalCount(data, "specialQuota") ?: return null
             return SlipOkQuota(remaining, overQuota, special, parseDate(Json.string(data, "endDate")))
         }
 
-        /** 0 when absent; `null` (a malformed answer) when present but not a whole number that fits an Int. */
-        private fun optionalCount(value: BigDecimal?): Int? = if (value == null) 0 else exactInt(value)
+        /**
+         * 0 when absent (or JSON null); `null` (a malformed answer) when present but not a whole number that fits an
+         * Int, including a value that is not a number at all.
+         */
+        private fun optionalCount(
+            data: JsonObject?,
+            field: String,
+        ): Int? {
+            if (Json.get(data, field) == null) return 0
+            return Json.decimal(data, field)?.let(::exactInt)
+        }
 
         /** The exact Int value, or `null` for a fraction or a number out of range (toInt() would wrap or truncate). */
         private fun exactInt(value: BigDecimal): Int? =
