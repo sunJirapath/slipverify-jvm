@@ -4,6 +4,7 @@ import java.net.http.HttpRequest
 
 private const val SPACE = 0x20
 private const val DEL = 0x7F
+
 // JDK 11 refuses U+00FF while later JDKs accept it; stopping one short is valid on every supported JDK.
 private const val HEADER_MAX = 0xFE
 
