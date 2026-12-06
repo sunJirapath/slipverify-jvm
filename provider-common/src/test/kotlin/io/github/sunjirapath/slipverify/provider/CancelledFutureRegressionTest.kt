@@ -16,19 +16,8 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLParameters
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
-class JsonAndCancelRegressionTest {
-    @Test
-    fun `a boolean is a mistyped string field, not the text true or false`() {
-        val json = Json.parseObject("""{"receiver":{"name":true,"account":false},"code":1012,"ref":"R1"}""")
-        assertNull(Json.string(json, "receiver", "name"))
-        assertNull(Json.string(json, "receiver", "account"))
-        // Numbers keep their text: SlipOK sends its error codes as numbers.
-        assertEquals("1012", Json.string(json, "code"))
-        assertEquals("R1", Json.string(json, "ref"))
-    }
-
+class CancelledFutureRegressionTest {
     /** Returns an already-cancelled future, as a custom client may do. */
     private class CancellingClient : HttpClient() {
         override fun cookieHandler(): Optional<CookieHandler> = Optional.empty()

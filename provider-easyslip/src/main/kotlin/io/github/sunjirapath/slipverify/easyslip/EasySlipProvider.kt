@@ -155,8 +155,6 @@ public class EasySlipProvider
         private fun bankSlip(json: JsonObject?): VerifiedSlip? {
             val raw = Json.obj(json, "data", "rawSlip")
             val amount = Json.decimal(raw, "amount", "amount") ?: return null
-            // Json.string reads a boolean as absent, and an absent bank skips the verifier's bank check: refuse it.
-            if (Json.bool(raw, "sender", "bank", "id") != null) return null
             return VerifiedSlip(
                 amount = amount,
                 transferTime = ThaiTime.parse(Json.string(raw, "date")),

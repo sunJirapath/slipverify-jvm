@@ -111,9 +111,15 @@ internal object ReceiverMatcher {
         val want = normalize(expected)
         val have = normalize(actual)
         if (want.isEmpty() || have.isEmpty()) return false
+        // An unpaired surrogate could match half of a letter outside the BMP: a malformed name never matches.
+        if (hasLoneSurrogate(want) || hasLoneSurrogate(have)) return false
         // Counted in code points: a letter outside the BMP is two chars but one letter.
         return have.contains(want) || (have.codePointCount(0, have.length) >= 3 && want.contains(have))
     }
+
+    private fun hasLoneSurrogate(s: String): Boolean = s.codePoints().anyMatch { Character.getType(it) == SURROGATE }
+
+    private val SURROGATE = Character.SURROGATE.toInt()
 
     private fun stripTitle(s: String): String {
         THAI_TITLES.firstOrNull { s.startsWith(it) }?.let { return s.removePrefix(it) }

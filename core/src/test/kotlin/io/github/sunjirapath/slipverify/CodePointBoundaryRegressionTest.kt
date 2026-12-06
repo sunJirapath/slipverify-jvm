@@ -39,4 +39,11 @@ class CodePointBoundaryRegressionTest {
         assertEquals(VerificationStatus.INVALID, status("\u674E\uD840\uDC00\u7530", "\uD840\uDC00\u7530"))
         assertTrue(ReceiverMatcher.nameMatches("\u674E\uD840\uDC00\u7530\u5B50", "\uD840\uDC00\u7530\u5B50"))
     }
+
+    @Test
+    fun `a name with an unpaired surrogate never matches half of a letter`() {
+        assertFalse(ReceiverMatcher.nameMatches("\u7530\u4E2D\uD840\uDC00\u5B50", "\u7530\u4E2D\uD840"))
+        assertFalse(ReceiverMatcher.nameMatches("\u7530\u4E2D\uD840", "\u7530\u4E2D\uD840"))
+        assertEquals(VerificationStatus.INVALID, status("\u7530\u4E2D\uD840\uDC00\u5B50", "\u7530\u4E2D\uD840"))
+    }
 }

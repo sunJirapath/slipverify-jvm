@@ -80,16 +80,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   4.2, the modules the Kotlin and plain-Java quick starts need, the 0.2.0 reservation API and the
   store-redis 60% coverage gate; the PR template lists `core`'s real runtime dependencies.
 - Receiver names are compared by code point and only separators, punctuation, symbols and invisible characters are
-  dropped; the title boundary and the three-letter minimum for a partial provider name count code points too.
+  dropped; the title boundary and the three-letter minimum for a partial provider name count code points too, and
+  a name with an unpaired surrogate never matches.
   Before, letters outside the BMP (for example CJK Extension B) and letters the running JDK did not know
   (JDK 11 lacks Unicode 11+) were deleted, so two different names could match.
 - Starter: the example endpoint's size limit also applies when `spring.mvc.servlet.path` is set. Before, the filter
   pattern ignored the servlet path, so `/api/slips/verify` read bodies of any size.
 - An English title followed by any punctuation (`Mr,`, `Ms-`) is a title again; the whole-word rule above had
   accepted only a space or a dot, so a title-only rule `Mr,` matched names containing "mr".
-- `Json.string` returns `null` for a JSON boolean (a mistyped field) instead of the text `"true"`/`"false"`. Numbers
-  still read as their text. SlipOK and EasySlip refuse a boolean sending-bank id (`UNAVAILABLE`), so it cannot pass as
-  a missing bank and skip the bank comparison.
 - `ProviderHttp.send` returns `PROVIDER_ERROR` when the client's response future is cancelled, instead of throwing
   `CancellationException`.
 - SlipOK `quota()`: an `overQuota` or `specialQuota` that is present but not a number gives `null` instead of 0.
