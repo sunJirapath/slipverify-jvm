@@ -12,6 +12,7 @@ import io.github.sunjirapath.slipverify.provider.HttpResult
 import io.github.sunjirapath.slipverify.provider.Json
 import io.github.sunjirapath.slipverify.provider.ProviderHttp
 import io.github.sunjirapath.slipverify.provider.ThaiTime
+import java.math.BigDecimal
 import java.net.URI
 import java.net.http.HttpRequest
 import java.time.Duration
@@ -42,6 +43,8 @@ public class SlipOkConfig
 
         init {
             require(apiKey.isNotBlank()) { "SlipOK apiKey must not be blank" }
+            // The JDK would refuse it on every request with an error that quotes the key.
+            require(isHeaderValue(apiKey)) { "SlipOK apiKey contains characters not allowed in an HTTP header" }
             require(branchId.isNotEmpty() && branchId.all { it.isLetterOrDigit() || it == '-' || it == '_' }) {
                 "SlipOK branchId must be letters, digits, '-' or '_'"
             }
@@ -62,6 +65,26 @@ public class SlipOkConfig
             private val DEFAULT_CONNECT_TIMEOUT: Duration = Duration.ofSeconds(5)
         }
     }
+
+/** Every code in SlipOK's error table; [SlipOkProvider] maps each one explicitly. */
+private val DOCUMENTED_CODES =
+    setOf(
+        "1000",
+        "1001",
+        "1002",
+        "1003",
+        "1004",
+        "1005",
+        "1006",
+        "1007",
+        "1008",
+        "1009",
+        "1010",
+        "1011",
+        "1012",
+        "1013",
+        "1014",
+    )
 
 /**
  * What `GET .../{branchId}/quota` reports (SlipOK guide v1.13, "Check Slip Quota").
@@ -105,7 +128,7 @@ public class SlipOkProvider
                 HttpRequest
                     .newBuilder(URI.create(config.baseUrl.trimEnd('/') + "/" + config.branchId))
                     .timeout(config.requestTimeout)
-                    .header("x-authorization", config.apiKey())
+                    .secretHeader("x-authorization", config.apiKey())
                     .header("Content-Type", "application/json")
                     .header("Accept", "application/json")
                     .header("User-Agent", "slipverify-jvm")
@@ -123,7 +146,7 @@ public class SlipOkProvider
                 HttpRequest
                     .newBuilder(URI.create(config.baseUrl.trimEnd('/') + "/" + config.branchId + "/quota"))
                     .timeout(config.requestTimeout)
-                    .header("x-authorization", config.apiKey())
+                    .secretHeader("x-authorization", config.apiKey())
                     .header("Accept", "application/json")
                     .header("User-Agent", "slipverify-jvm")
                     .GET()
@@ -133,14 +156,24 @@ public class SlipOkProvider
             val json = Json.parseObject(result.body)
             if (Json.bool(json, "success") != true) return null
             val data = Json.obj(json, "data")
-            val remaining = Json.decimal(data, "quota")?.toInt() ?: return null
-            return SlipOkQuota(
-                remaining = remaining,
-                overQuota = Json.decimal(data, "overQuota")?.toInt() ?: 0,
-                specialRemaining = Json.decimal(data, "specialQuota")?.toInt() ?: 0,
-                endDate = parseDate(Json.string(data, "endDate")),
-            )
+            val remaining = Json.decimal(data, "quota")?.let(::exactInt) ?: return null
+            val overQuota = optionalCount(Json.decimal(data, "overQuota")) ?: return null
+            val special = optionalCount(Json.decimal(data, "specialQuota")) ?: return null
+            return SlipOkQuota(remaining, overQuota, special, parseDate(Json.string(data, "endDate")))
         }
+
+        /** 0 when absent; `null` (a malformed answer) when present but not a whole number that fits an Int. */
+        private fun optionalCount(value: BigDecimal?): Int? = if (value == null) 0 else exactInt(value)
+
+        /** The exact Int value, or `null` for a fraction or a number out of range (toInt() would wrap or truncate). */
+        private fun exactInt(value: BigDecimal): Int? =
+            try {
+                value.intValueExact()
+            } catch (
+                @Suppress("SwallowedException") e: ArithmeticException,
+            ) {
+                null
+            }
 
         private fun parseDate(raw: String?): LocalDate? =
             try {
@@ -158,11 +191,13 @@ public class SlipOkProvider
             }
             val json = Json.parseObject(result.body)
             val code = Json.string(json, "code")
+            // A 5xx without a documented code is a server fault, not an answer about the slip: try the next provider.
+            val serverFault = result.isServerError && (code == null || code !in DOCUMENTED_CODES)
             return when {
+                serverFault -> ProviderOutcome.unavailable(ReasonCode.PROVIDER_ERROR, Charge.UNKNOWN)
+
                 // SlipOK reports failures in the body (`code`, `message`); HTTP statuses per code are undocumented.
                 code != null -> mapCode(code, json)
-
-                result.isServerError -> ProviderOutcome.unavailable(ReasonCode.PROVIDER_ERROR, Charge.UNKNOWN)
 
                 result.status == HTTP_OK -> parseSuccess(json)
 
@@ -172,7 +207,10 @@ public class SlipOkProvider
 
         private fun parseSuccess(json: JsonObject?): ProviderOutcome {
             if (Json.bool(json, "success") != true) return ProviderOutcome.unavailable(ReasonCode.PROVIDER_ERROR)
-            val slip = slip(Json.obj(json, "data"), duplicate = false)
+            val data = Json.obj(json, "data")
+            // An explicit `data.success: false` is not a confirmation. A missing flag is still accepted.
+            if (Json.bool(data, "success") == false) return ProviderOutcome.unavailable(ReasonCode.PROVIDER_ERROR)
+            val slip = slip(data, duplicate = false)
             // A confirmed slip counts against the package (repeats too, unless `log` is on).
             return slip?.let { ProviderOutcome.verified(it, Charge.YES) }
                 ?: ProviderOutcome.unavailable(ReasonCode.PROVIDER_ERROR, Charge.UNKNOWN)

@@ -8,6 +8,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.net.http.HttpTimeoutException
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -57,16 +58,8 @@ public class ProviderHttp
             val started = System.nanoTime()
             val cancelled = AtomicBoolean()
             val body = AtomicReference<LimitedBodySubscriber>()
-            val response =
-                client.sendAsync(
-                    request,
-                    HttpResponse.BodyHandler { info ->
-                        LimitedBodySubscriber(HttpResponse.BodyHandlers.ofString().apply(info), MAX_BODY_BYTES).also {
-                            body.set(it)
-                            if (cancelled.get()) it.cancel()
-                        }
-                    },
-                )
+            // Not marked notSent when the client refuses: with a custom client that cannot be proven.
+            val response = start(request, body, cancelled) ?: return HttpResult.failure(ReasonCode.PROVIDER_ERROR)
 
             fun cancel() {
                 cancelled.set(true)
@@ -108,6 +101,32 @@ public class ProviderHttp
                 cancel()
                 Thread.currentThread().interrupt()
                 HttpResult.failure(ReasonCode.PROVIDER_ERROR)
+            }
+        }
+
+        /**
+         * Starts the call with a size-limited body that [body] exposes for cancellation (cancelled at once if
+         * [cancelled] is already set). Returns `null` when the client refused the request outright (it threw instead
+         * of returning a future); the message is dropped because it may quote the URL.
+         */
+        private fun start(
+            request: HttpRequest,
+            body: AtomicReference<LimitedBodySubscriber>,
+            cancelled: AtomicBoolean,
+        ): CompletableFuture<HttpResponse<String>>? {
+            val handler =
+                HttpResponse.BodyHandler { info ->
+                    LimitedBodySubscriber(HttpResponse.BodyHandlers.ofString().apply(info), MAX_BODY_BYTES).also {
+                        body.set(it)
+                        if (cancelled.get()) it.cancel()
+                    }
+                }
+            return try {
+                client.sendAsync(request, handler)
+            } catch (
+                @Suppress("TooGenericExceptionCaught", "SwallowedException") e: RuntimeException,
+            ) {
+                null
             }
         }
 

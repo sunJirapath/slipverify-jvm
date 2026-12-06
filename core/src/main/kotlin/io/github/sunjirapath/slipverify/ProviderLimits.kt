@@ -18,6 +18,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * "Next billing round 13/11/2026" means a cutoff of 13: the round started 13/10/2026 and the next one starts on
  * 13/11/2026, then every 13th.
+ *
+ * [zone] defaults to UTC. A Thai provider's day starts at 00:00 `Asia/Bangkok`; with the UTC default the round
+ * would reset at 07:00 Bangkok time, so pass the zone.
  */
 public class BillingCycle
     @JvmOverloads
@@ -184,6 +187,10 @@ public class ConfiguredQuotaGuard
             }
         }
 
+        /**
+         * Moves to a new billing round or minute only forwards. A clock that steps back (NTP correction) keeps the
+         * current counts instead of resetting them, so it cannot open a second allowance for the same period.
+         */
         private fun roll(
             state: State,
             key: String,
@@ -191,13 +198,14 @@ public class ConfiguredQuotaGuard
         ) {
             cycles[key]?.let { cycle ->
                 val start = cycle.start(now)
-                if (state.cycleStart != start) {
+                val current = state.cycleStart
+                if (current == null || start.isAfter(current)) {
                     state.cycleStart = start
                     state.cycleCount = 0
                 }
             }
             val minute = now.epochSecond / SECONDS_PER_MINUTE
-            if (state.minute != minute) {
+            if (minute > state.minute) {
                 state.minute = minute
                 state.minuteCount = 0
             }

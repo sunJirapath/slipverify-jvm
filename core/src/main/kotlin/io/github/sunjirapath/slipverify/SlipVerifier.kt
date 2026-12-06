@@ -59,8 +59,12 @@ public class SlipVerifier private constructor(
 
             else -> {
                 if (reasons.none { it.isProviderFailure() }) reasons += ReasonCode.PROVIDER_ERROR
-                // Nobody could answer: the slip is still only a parsed QR.
-                val unsupportedOnly = reasons.contains(ReasonCode.PROVIDER_UNSUPPORTED_SLIP_TYPE) && outcome == null
+                // No provider can check this slip: it is still only a parsed QR. A capped provider could have checked it,
+                // so a cap keeps ERROR, as when every provider is capped.
+                val unsupportedOnly =
+                    ReasonCode.PROVIDER_UNSUPPORTED_SLIP_TYPE in reasons &&
+                        ReasonCode.QUOTA_CAPPED !in reasons &&
+                        outcome == null
                 base.build(if (unsupportedOnly) VerificationStatus.UNVERIFIED else VerificationStatus.ERROR, reasons)
             }
         }
@@ -206,9 +210,33 @@ public class SlipVerifier private constructor(
             if (ReasonCode.QUOTA_CAPPED !in reasons) reasons += ReasonCode.QUOTA_CAPPED
             return null
         }
-        val outcome = safeVerify(provider, query)
-        reservation?.let { settle(it, outcome) }
+        val outcome =
+            try {
+                safeVerify(provider, query)
+            } catch (
+                @Suppress("TooGenericExceptionCaught") primary: Throwable,
+            ) {
+                // Something safeVerify lets through (an Error, or a checked exception from Kotlin): the reservation
+                // is still settled, keeping the unit because nothing says the call was free.
+                reservation?.let { settleAfterFailure(it, primary) }
+                throw primary
+            }
+        reservation?.let { settle(it, outcome.charge) }
         return outcome
+    }
+
+    /** Settles after the provider threw; a settlement failure never replaces [primary], it is attached to it. */
+    private fun settleAfterFailure(
+        reservation: QuotaReservation,
+        primary: Throwable,
+    ) {
+        try {
+            reservation.settle(Charge.UNKNOWN)
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Throwable,
+        ) {
+            if (e !== primary) primary.addSuppressed(e)
+        }
     }
 
     private fun reserve(
@@ -232,10 +260,10 @@ public class SlipVerifier private constructor(
 
     private fun settle(
         reservation: QuotaReservation,
-        outcome: ProviderOutcome,
+        charge: Charge,
     ) {
         try {
-            reservation.settle(outcome.charge)
+            reservation.settle(charge)
         } catch (
             @Suppress("TooGenericExceptionCaught", "SwallowedException") e: RuntimeException,
         ) {

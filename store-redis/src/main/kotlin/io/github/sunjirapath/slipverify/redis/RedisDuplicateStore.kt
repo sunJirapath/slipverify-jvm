@@ -28,7 +28,8 @@ public class RedisDuplicateStore private constructor(
         ttl: Duration,
     ): Boolean {
         require(!ttl.isNegative && !ttl.isZero) { "ttl must be positive" }
-        val reply = commands.set(key, MARK, SetArgs.Builder.nx().px(ttl.toMillis()))
+        // A positive TTL under 1 ms would truncate to PX 0, which Redis rejects: round it up to 1 ms.
+        val reply = commands.set(key, MARK, SetArgs.Builder.nx().px(maxOf(1L, ttl.toMillis())))
         // "OK" when the key was created, null when it already existed.
         return reply != null
     }

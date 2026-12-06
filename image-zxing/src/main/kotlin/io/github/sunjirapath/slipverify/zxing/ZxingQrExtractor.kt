@@ -3,6 +3,7 @@ package io.github.sunjirapath.slipverify.zxing
 import io.github.sunjirapath.slipverify.ExtractionResult
 import io.github.sunjirapath.slipverify.QrExtractor
 import io.github.sunjirapath.slipverify.ReasonCode
+import java.time.Duration
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.RejectedExecutionException
@@ -53,7 +54,7 @@ public class ZxingQrExtractor
                     ExtractionResult(scanner.found.toList(), scanner.slip, failure, bytes.copyOf())
                 }
             return try {
-                future.get(limits.decodeTimeout.toMillis(), TimeUnit.MILLISECONDS)
+                future.get(timeoutNanos(limits.decodeTimeout), TimeUnit.NANOSECONDS)
             } catch (
                 @Suppress("SwallowedException") e: TimeoutException,
             ) {
@@ -79,6 +80,14 @@ public class ZxingQrExtractor
         internal companion object {
             private const val WORKERS = 4
             private const val QUEUE_CAPACITY = 8
+            private val LONGEST_WAIT: Duration = Duration.ofNanos(Long.MAX_VALUE)
+
+            /**
+             * The wait for [Future.get][java.util.concurrent.Future.get] in nanoseconds, capped at Long.MAX_VALUE:
+             * toMillis() overflows for huge timeouts and truncates sub-millisecond ones to 0.
+             */
+            internal fun timeoutNanos(timeout: Duration): Long = timeout.coerceAtMost(LONGEST_WAIT).toNanos()
+
             internal val POOL: ThreadPoolExecutor =
                 ThreadPoolExecutor(
                     WORKERS,

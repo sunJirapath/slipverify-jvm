@@ -6,9 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
 - Optional `ReservationQuotaGuard` / `QuotaReservation` API to associate each provider call with its own quota refund.
+
+### Changed
+
+- **Behaviour change (reason for 0.2.0 instead of 0.1.3):** `ConfiguredQuotaGuard.settle(provider, Charge.NO)` no
+  longer gives a unit back, so direct `tryReserve` / `settle` callers keep free answers counted. Use
+  `reserve(provider)` and settle the returned `QuotaReservation` to refund free calls. The reservation API is additive.
+- Dependencies: Spring Boot 4.1.1 → 4.2.0 (starter BOM), Gson 2.14.0 → 2.15.0 (`provider-common`), Lettuce
+  7.8.0.RELEASE → 7.9.0.RELEASE (`store-redis`). Build only: Gradle 9.8.1 → 9.9.2, Spotless 8.10.4 → 8.12.0,
+  Dokka 2.2.0 → 2.3.0.
+- `slipverify-provider-easyslip` and `slipverify-provider-slipok` expose `slipverify-provider-common` as an API
+  dependency (compile scope in the POM), because their public constructors take `ProviderHttp`.
 
 ### Fixed
 
@@ -23,6 +36,49 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Read EasySlip proxy-only receiving identifiers, while preferring bank accounts when both are returned. The
   existing untyped receiver suffix rule also applies to proxy identifiers; bank and proxy suffixes are not interchangeable.
 - Reject impossible billing dates instead of silently clamping them to a different cutoff day.
+- Strip English titles (`Mr`, `Mrs`, `Ms`, `Miss`) from receiver names only as whole words (followed by a space, a
+  dot or nothing), so names such as "Missy" or "Msomething" keep their letters. Thai titles are unchanged.
+- Order the starter after Spring Boot 4's metrics auto-configuration
+  (`org.springframework.boot.micrometer.metrics.autoconfigure`), so `MicrometerSlipMetrics` binds to the
+  auto-configured `MeterRegistry` instead of silently falling back to no-op metrics.
+- Reject provider API keys that cannot be sent in an HTTP header (line breaks, control characters, characters outside
+  Latin-1) when the config is built, without quoting the key. Before, every request failed with the JDK's error,
+  which quoted the key. A refused secret header never echoes its value.
+- SlipOK: an undocumented error code on an HTTP 5xx is `UNAVAILABLE` (next provider) instead of a rejection that
+  stopped the fallback chain.
+- SlipOK: an explicit `data.success: false` on HTTP 200 is no longer accepted as a confirmation; a missing flag is
+  still accepted.
+- EasySlip: with `checkDuplicate` on, an answer without a boolean `data.isDuplicate` is `UNAVAILABLE` instead of
+  being read as "not a duplicate".
+- `ConfiguredQuotaGuard` moves to a new minute or billing round only forwards, so a clock stepping back cannot reset
+  the counts.
+- Starter: `slipverify.web.enabled=true` with `slipverify.enabled=false` no longer fails startup; the example endpoint
+  and its size limit are registered only when a `SlipVerificationService` bean exists.
+- README: `BillingCycle` without a zone uses UTC (a 07:00 Bangkok reset); fallback rules now describe SlipOK's body
+  codes, including `1009`.
+- Compare receiver names after Unicode NFC normalisation, so a precomposed and a decomposed accent, or Thai marks
+  typed in a different order, are the same name. Normalisation runs after lowercasing, so names that differ only
+  in case still match. A decomposed accent no longer matches the unaccented spelling.
+- A slip that one provider cannot check while another provider is capped is `ERROR` with `QUOTA_CAPPED` (was
+  `UNVERIFIED`): the capped provider could have checked it. Without a cap the status is unchanged.
+- Settle a quota reservation (as `Charge.UNKNOWN`) also when a provider throws an `Error` or a checked exception;
+  the provider's throwable still propagates, and a settlement failure is attached to it as suppressed instead of
+  replacing it.
+- `ProviderHttp.send` no longer throws when the `HttpClient` refuses a request synchronously; it reports
+  `PROVIDER_ERROR` without quoting the exception message.
+- SlipOK `quota()`: a count that is fractional or does not fit an `Int` gives `null` instead of a truncated or
+  wrapped number.
+- `image-zxing`: find inverted (light-on-dark) QR codes. The `ALSO_INVERTED` hint had no effect with the QR readers
+  used; a short inverted pass now runs only after every normal variant failed.
+- `image-zxing`: a very long `decodeTimeout` no longer overflows, and a sub-millisecond one is kept in nanoseconds.
+- `store-redis`: a TTL under 1 ms is sent as `PX 1` instead of `PX 0`, which Redis rejects.
+- `examples/spring-boot`: the tests blank both provider keys, so a developer's `EASYSLIP_API_KEY` cannot turn them
+  into paid calls.
+- Release workflow: re-running it after a partial failure leaves an existing GitHub release unchanged instead of
+  failing.
+- Docs: README states the free-answer (`Charge.NO`) rules per provider (every EasySlip request counts), Spring Boot
+  4.2, the modules the Kotlin and plain-Java quick starts need, the 0.2.0 reservation API and the
+  store-redis 60% coverage gate; the PR template lists `core`'s real runtime dependencies.
 
 ## [0.1.2] - 2026-10-13
 
@@ -104,3 +160,8 @@ First release.
 ### Fixed
 
 - `gradlew` and the release scripts are executable in git (CI failed with exit code 126 on Linux).
+
+[Unreleased]: https://github.com/sunJirapath/slipverify-jvm/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/sunJirapath/slipverify-jvm/compare/v0.1.2...v0.2.0
+[0.1.2]: https://github.com/sunJirapath/slipverify-jvm/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/sunJirapath/slipverify-jvm/releases/tag/v0.1.1
