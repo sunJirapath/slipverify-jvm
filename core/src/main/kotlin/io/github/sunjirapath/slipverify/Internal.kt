@@ -127,18 +127,33 @@ internal object ReceiverMatcher {
         // no longer be NFC ("J" + caron has no precomposed capital, but lowercase "ǰ" has one), so names that differ
         // only in case still match.
         val s = stripTitle(Normalizer.normalize(value.trim().lowercase(), Normalizer.Form.NFC))
-        return s.filter { c ->
-            c.isLetterOrDigit() ||
-                when (Character.getType(c)) {
-                    Character.NON_SPACING_MARK.toInt(),
-                    Character.COMBINING_SPACING_MARK.toInt(),
-                    Character.ENCLOSING_MARK.toInt(),
-                    -> true
-
-                    else -> false
-                }
-        }
+        // Works on code points, and drops only separators, punctuation, symbols and invisible characters. Anything
+        // else stays, including letters outside the BMP and characters the running JDK's Unicode tables do not know
+        // yet (JDK 11 lacks some that JDK 17 has), so two different names never collapse into the same string.
+        val out = StringBuilder(s.length)
+        s.codePoints().forEach { cp -> if (Character.getType(cp) !in DROPPED_TYPES) out.appendCodePoint(cp) }
+        return out.toString()
     }
+
+    private val DROPPED_TYPES: Set<Int> =
+        setOf(
+            Character.SPACE_SEPARATOR,
+            Character.LINE_SEPARATOR,
+            Character.PARAGRAPH_SEPARATOR,
+            Character.CONTROL,
+            Character.FORMAT,
+            Character.CONNECTOR_PUNCTUATION,
+            Character.DASH_PUNCTUATION,
+            Character.START_PUNCTUATION,
+            Character.END_PUNCTUATION,
+            Character.INITIAL_QUOTE_PUNCTUATION,
+            Character.FINAL_QUOTE_PUNCTUATION,
+            Character.OTHER_PUNCTUATION,
+            Character.MATH_SYMBOL,
+            Character.CURRENCY_SYMBOL,
+            Character.MODIFIER_SYMBOL,
+            Character.OTHER_SYMBOL,
+        ).mapTo(HashSet()) { it.toInt() }
 
     fun matches(
         rule: ReceiverRule,

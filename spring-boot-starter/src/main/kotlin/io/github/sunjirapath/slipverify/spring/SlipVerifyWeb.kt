@@ -7,6 +7,7 @@ import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
@@ -15,6 +16,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
+import org.springframework.core.env.Environment
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -158,6 +160,9 @@ public class RequestSizeLimitFilter(
 @ConditionalOnBean(SlipVerificationService::class)
 @EnableConfigurationProperties(SlipVerifyProperties::class)
 public class SlipVerifyWebAutoConfiguration {
+    @Autowired
+    private lateinit var environment: Environment
+
     @Bean
     public fun slipVerifyController(service: SlipVerificationService): SlipVerifyController =
         SlipVerifyController(service)
@@ -165,6 +170,24 @@ public class SlipVerifyWebAutoConfiguration {
     @Bean
     public fun slipVerifySizeLimit(props: SlipVerifyProperties): FilterRegistrationBean<RequestSizeLimitFilter> =
         FilterRegistrationBean(RequestSizeLimitFilter(props.web.maxRequestBytes)).apply {
-            addUrlPatterns(props.web.path)
+            addUrlPatterns(sizeLimitPattern(environment.getProperty("spring.mvc.servlet.path"), props.web.path))
         }
+}
+
+/**
+ * The filter URL pattern for the endpoint. Servlet URL patterns include the DispatcherServlet's own path, so with
+ * `spring.mvc.servlet.path=/api` the endpoint is `/api/slips/verify` and a pattern of `/slips/verify` would never
+ * match it. The prefix is taken as Boot derives it: up to any `*`, without a trailing `/`.
+ */
+internal fun sizeLimitPattern(
+    servletPath: String?,
+    path: String,
+): String {
+    val prefix =
+        servletPath
+            ?.trim()
+            ?.substringBefore('*')
+            ?.trimEnd('/')
+            .orEmpty()
+    return prefix + path
 }

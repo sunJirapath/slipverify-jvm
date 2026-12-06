@@ -79,6 +79,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Docs: README states the free-answer (`Charge.NO`) rules per provider (every EasySlip request counts), Spring Boot
   4.2, the modules the Kotlin and plain-Java quick starts need, the 0.2.0 reservation API and the
   store-redis 60% coverage gate; the PR template lists `core`'s real runtime dependencies.
+- Receiver names are compared by code point and only separators, punctuation, symbols and invisible characters are
+  dropped. Before, letters outside the BMP (for example CJK Extension B) and letters the running JDK did not know
+  (JDK 11 lacks Unicode 11+) were deleted, so two different names could match.
+- Starter: the example endpoint's size limit also applies when `spring.mvc.servlet.path` is set. Before, the filter
+  pattern ignored the servlet path, so `/api/slips/verify` read bodies of any size.
 
 ## [0.1.2] - 2026-10-13
 
