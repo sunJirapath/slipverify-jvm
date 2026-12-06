@@ -22,6 +22,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   Dokka 2.2.0 → 2.3.0.
 - `slipverify-provider-easyslip` and `slipverify-provider-slipok` expose `slipverify-provider-common` as an API
   dependency (compile scope in the POM), because their public constructors take `ProviderHttp`.
+- **Behaviour changes to check when upgrading from 0.1.2** (details under Fixed): receiver-name matching is stricter
+  and compares by code point (English titles only as whole words, NFC normalisation, names with an unpaired
+  surrogate never match); provider API keys with a character above U+00FE or a control character are refused when the
+  config is built; SlipOK `branchId` accepts only ASCII letters, digits, `-` and `_`; a malformed SlipOK quota answer
+  gives `null` instead of a number; the example endpoint's size limit now follows `spring.mvc.servlet.path`.
 
 ### Fixed
 
@@ -36,14 +41,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Read EasySlip proxy-only receiving identifiers, while preferring bank accounts when both are returned. The
   existing untyped receiver suffix rule also applies to proxy identifiers; bank and proxy suffixes are not interchangeable.
 - Reject impossible billing dates instead of silently clamping them to a different cutoff day.
-- Strip English titles (`Mr`, `Mrs`, `Ms`, `Miss`) from receiver names only as whole words (followed by a space, a
-  dot or nothing), so names such as "Missy" or "Msomething" keep their letters. Thai titles are unchanged.
+- Strip English titles (`Mr`, `Mrs`, `Ms`, `Miss`) from receiver names only as whole words: the title must be followed
+  by the end of the name, a space or any punctuation (`Mr.`, `Mr,`, `Ms-`), so names such as "Missy" or "Msomething"
+  keep their letters and a title-only rule such as `Mr,` no longer matches names containing "mr". Thai titles are
+  unchanged.
 - Order the starter after Spring Boot 4's metrics auto-configuration
   (`org.springframework.boot.micrometer.metrics.autoconfigure`), so `MicrometerSlipMetrics` binds to the
   auto-configured `MeterRegistry` instead of silently falling back to no-op metrics.
-- Reject provider API keys that cannot be sent in an HTTP header (line breaks, control characters, characters outside
-  Latin-1) when the config is built, without quoting the key. Before, every request failed with the JDK's error,
-  which quoted the key. A refused secret header never echoes its value.
+- Reject provider API keys that cannot be sent in an HTTP header (line breaks, control characters, characters above
+  U+00FE) when the config is built, without quoting the key. The rule stops at U+00FE because JDK 11 refuses U+00FF
+  while later JDKs accept it, so a key is accepted or refused the same way on every supported JDK. Before, every
+  request failed with the JDK's error, which quoted the key. A refused secret header never echoes its value.
 - SlipOK: an undocumented error code on an HTTP 5xx is `UNAVAILABLE` (next provider) instead of a rejection that
   stopped the fallback chain.
 - SlipOK: an explicit `data.success: false` on HTTP 200 is no longer accepted as a confirmation; a missing flag is
@@ -86,8 +94,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   (JDK 11 lacks Unicode 11+) were deleted, so two different names could match.
 - Starter: the example endpoint's size limit also applies when `spring.mvc.servlet.path` is set. Before, the filter
   pattern ignored the servlet path, so `/api/slips/verify` read bodies of any size.
-- An English title followed by any punctuation (`Mr,`, `Ms-`) is a title again; the whole-word rule above had
-  accepted only a space or a dot, so a title-only rule `Mr,` matched names containing "mr".
 - `ProviderHttp.send` returns `PROVIDER_ERROR` when the client's response future is cancelled, instead of throwing
   `CancellationException`.
 - SlipOK `quota()`: an `overQuota` or `specialQuota` that is present but not a number gives `null` instead of 0.
