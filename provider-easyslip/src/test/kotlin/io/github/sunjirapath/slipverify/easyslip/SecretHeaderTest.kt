@@ -27,11 +27,17 @@ class SecretHeaderTest {
     }
 
     @Test
-    fun `the config rule matches what the JDK accepts`() {
+    fun `the config rule never accepts what the JDK refuses`() {
         val samples = (0..0x200).map { "a${it.toChar()}b" }
         for (value in samples) {
             val jdk = runCatching { builder().header("x", value) }.isSuccess
-            assertEquals(jdk, isHeaderValue(value), "U+%04X".format(value[1].code))
+            val code = value[1].code
+            // U+00FF is accepted by newer JDKs but refused by JDK 11; the rule refuses it everywhere.
+            if (code == 0xFF) {
+                assertFalse(isHeaderValue(value), "U+%04X".format(code))
+            } else {
+                assertEquals(jdk, isHeaderValue(value), "U+%04X".format(code))
+            }
         }
     }
 }
