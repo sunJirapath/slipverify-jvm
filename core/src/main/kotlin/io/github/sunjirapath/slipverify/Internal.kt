@@ -108,11 +108,12 @@ internal object ReceiverMatcher {
         actual: String?,
     ): Boolean {
         if (actual == null) return false
+        // An unpaired surrogate could match half of a letter outside the BMP, or two halves could join once the
+        // characters between them are dropped: a malformed name never matches. Checked before normalize().
+        if (hasLoneSurrogate(expected) || hasLoneSurrogate(actual)) return false
         val want = normalize(expected)
         val have = normalize(actual)
         if (want.isEmpty() || have.isEmpty()) return false
-        // An unpaired surrogate could match half of a letter outside the BMP: a malformed name never matches.
-        if (hasLoneSurrogate(want) || hasLoneSurrogate(have)) return false
         // Counted in code points: a letter outside the BMP is two chars but one letter.
         return have.contains(want) || (have.codePointCount(0, have.length) >= 3 && want.contains(have))
     }
