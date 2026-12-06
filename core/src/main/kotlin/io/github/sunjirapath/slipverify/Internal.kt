@@ -62,7 +62,10 @@ internal object ReceiverMatcher {
     private const val MIN_KNOWN_DIGITS = 3
     private val THAI_TITLES = listOf("นางสาว", "น.ส.", "นาย", "นาง")
 
-    /** Stripped only as a whole word (followed by a space, a dot or nothing), so "Missy" keeps its letters. */
+    /**
+     * Stripped only as a whole word (followed by nothing or by a separator, punctuation or symbol), so "Missy" keeps
+     * its letters and "Mr, Smith" loses its title.
+     */
     private val LATIN_TITLES = listOf("miss", "mrs", "mr", "ms")
 
     /**
@@ -105,18 +108,29 @@ internal object ReceiverMatcher {
         actual: String?,
     ): Boolean {
         if (actual == null) return false
+        // An unpaired surrogate could match half of a letter outside the BMP, or two halves could join once the
+        // characters between them are dropped: a malformed name never matches. Checked before normalize().
+        if (hasLoneSurrogate(expected) || hasLoneSurrogate(actual)) return false
         val want = normalize(expected)
         val have = normalize(actual)
         if (want.isEmpty() || have.isEmpty()) return false
-        return have.contains(want) || (have.length >= 3 && want.contains(have))
+        // Counted in code points: a letter outside the BMP is two chars but one letter.
+        return have.contains(want) || (have.codePointCount(0, have.length) >= 3 && want.contains(have))
     }
+
+    private fun hasLoneSurrogate(s: String): Boolean = s.codePoints().anyMatch { Character.getType(it) == SURROGATE }
+
+    private val SURROGATE = Character.SURROGATE.toInt()
 
     private fun stripTitle(s: String): String {
         THAI_TITLES.firstOrNull { s.startsWith(it) }?.let { return s.removePrefix(it) }
         for (t in LATIN_TITLES) {
             if (!s.startsWith(t)) continue
-            val next = s.getOrNull(t.length)
-            if (next == null || next == '.' || next.isWhitespace()) return s.substring(t.length)
+            // A title ends where normalize() would drop the next character anyway (space, dot, comma...). Checked
+            // per code point, so a letter outside the BMP or one the JDK does not know keeps the title letters.
+            if (s.length == t.length || Character.getType(s.codePointAt(t.length)) in DROPPED_TYPES) {
+                return s.substring(t.length)
+            }
         }
         return s
     }
@@ -127,18 +141,33 @@ internal object ReceiverMatcher {
         // no longer be NFC ("J" + caron has no precomposed capital, but lowercase "ǰ" has one), so names that differ
         // only in case still match.
         val s = stripTitle(Normalizer.normalize(value.trim().lowercase(), Normalizer.Form.NFC))
-        return s.filter { c ->
-            c.isLetterOrDigit() ||
-                when (Character.getType(c)) {
-                    Character.NON_SPACING_MARK.toInt(),
-                    Character.COMBINING_SPACING_MARK.toInt(),
-                    Character.ENCLOSING_MARK.toInt(),
-                    -> true
-
-                    else -> false
-                }
-        }
+        // Works on code points, and drops only separators, punctuation, symbols and invisible characters. Anything
+        // else stays, including letters outside the BMP and characters the running JDK's Unicode tables do not know
+        // yet (JDK 11 lacks some that JDK 17 has), so two different names never collapse into the same string.
+        val out = StringBuilder(s.length)
+        s.codePoints().forEach { cp -> if (Character.getType(cp) !in DROPPED_TYPES) out.appendCodePoint(cp) }
+        return out.toString()
     }
+
+    private val DROPPED_TYPES: Set<Int> =
+        setOf(
+            Character.SPACE_SEPARATOR,
+            Character.LINE_SEPARATOR,
+            Character.PARAGRAPH_SEPARATOR,
+            Character.CONTROL,
+            Character.FORMAT,
+            Character.CONNECTOR_PUNCTUATION,
+            Character.DASH_PUNCTUATION,
+            Character.START_PUNCTUATION,
+            Character.END_PUNCTUATION,
+            Character.INITIAL_QUOTE_PUNCTUATION,
+            Character.FINAL_QUOTE_PUNCTUATION,
+            Character.OTHER_PUNCTUATION,
+            Character.MATH_SYMBOL,
+            Character.CURRENCY_SYMBOL,
+            Character.MODIFIER_SYMBOL,
+            Character.OTHER_SYMBOL,
+        ).mapTo(HashSet()) { it.toInt() }
 
     fun matches(
         rule: ReceiverRule,
