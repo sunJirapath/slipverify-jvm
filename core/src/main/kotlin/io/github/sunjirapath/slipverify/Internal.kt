@@ -63,8 +63,8 @@ internal object ReceiverMatcher {
     private val THAI_TITLES = listOf("นางสาว", "น.ส.", "นาย", "นาง")
 
     /**
-     * Stripped only as a whole word (followed by anything but a letter, digit or mark, or by nothing), so "Missy"
-     * keeps its letters and "Mr, Smith" loses its title.
+     * Stripped only as a whole word (followed by nothing or by a separator, punctuation or symbol), so "Missy" keeps
+     * its letters and "Mr, Smith" loses its title.
      */
     private val LATIN_TITLES = listOf("miss", "mrs", "mr", "ms")
 
@@ -111,28 +111,22 @@ internal object ReceiverMatcher {
         val want = normalize(expected)
         val have = normalize(actual)
         if (want.isEmpty() || have.isEmpty()) return false
-        return have.contains(want) || (have.length >= 3 && want.contains(have))
+        // Counted in code points: a letter outside the BMP is two chars but one letter.
+        return have.contains(want) || (have.codePointCount(0, have.length) >= 3 && want.contains(have))
     }
 
     private fun stripTitle(s: String): String {
         THAI_TITLES.firstOrNull { s.startsWith(it) }?.let { return s.removePrefix(it) }
         for (t in LATIN_TITLES) {
             if (!s.startsWith(t)) continue
-            val next = s.getOrNull(t.length)
-            if (next == null || !(next.isLetterOrDigit() || isMark(next))) return s.substring(t.length)
+            // A title ends where normalize() would drop the next character anyway (space, dot, comma...). Checked
+            // per code point, so a letter outside the BMP or one the JDK does not know keeps the title letters.
+            if (s.length == t.length || Character.getType(s.codePointAt(t.length)) in DROPPED_TYPES) {
+                return s.substring(t.length)
+            }
         }
         return s
     }
-
-    private fun isMark(c: Char): Boolean =
-        when (Character.getType(c)) {
-            Character.NON_SPACING_MARK.toInt(),
-            Character.COMBINING_SPACING_MARK.toInt(),
-            Character.ENCLOSING_MARK.toInt(),
-            -> true
-
-            else -> false
-        }
 
     private fun normalize(value: String): String {
         // NFC: a precomposed and a decomposed "é" are the same name, and Thai marks typed in either order (tone mark

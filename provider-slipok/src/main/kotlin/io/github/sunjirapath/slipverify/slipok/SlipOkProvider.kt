@@ -235,6 +235,8 @@ public class SlipOkProvider
             duplicate: Boolean,
         ): VerifiedSlip? {
             val amount = Json.decimal(data, "amount") ?: return null
+            // Json.string reads a boolean as absent, and an absent bank skips the verifier's bank check: refuse it.
+            if (Json.bool(data, "sendingBank") != null) return null
             return VerifiedSlip(
                 amount = amount,
                 transferTime = time(data),
