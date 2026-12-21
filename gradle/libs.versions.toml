@@ -1,5 +1,5 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 kover = "0.9.11"
 binaryCompatibilityValidator = "0.18.2"
 mavenPublish = "0.37.0"
@@ -16,7 +16,7 @@ zxing = "3.5.4"
 gson = "2.15.0"
 wiremock = "3.13.3"
 lettuce = "7.9.0.RELEASE"
-springBoot = "4.2.0"
+springBoot = "4.2.1"
 micrometer = "1.17.1"
 
 [libraries]
