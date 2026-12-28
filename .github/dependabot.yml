@@ -14,12 +14,12 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "org.junit.platform:*"
         update-types: ["version-update:semver-major"]
-      # CodeQL's Kotlin extractor supports only Kotlin < 2.4.30, so CodeQL fails to build with Kotlin 2.5.x.
-      # Drop this once CodeQL supports it.
+      # CodeQL's Kotlin extractor supports only Kotlin < 2.4.30, so CodeQL fails to build with anything newer.
+      # Raise or drop this once CodeQL supports it. Gradle reads "2.5.x" as a literal version, so use a range.
       - dependency-name: "org.jetbrains.kotlin.jvm"
-        versions: ["2.5.x"]
+        versions: [">= 2.4.30"]
       - dependency-name: "org.jetbrains.kotlin:*"
-        versions: ["2.5.x"]
+        versions: [">= 2.4.30"]
 
   - package-ecosystem: github-actions
     directory: "/"
