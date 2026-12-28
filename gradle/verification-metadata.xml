@@ -847,6 +847,14 @@
             <sha256 value="502c7368ae869f15428c020a2432eec9dde7436454f3edd1816e0d4b3d0609bf" origin="Verified against Maven Central"/>
          </artifact>
       </component>
+      <component group="com.google.zxing" name="core" version="3.6.0">
+         <artifact name="core-3.6.0.jar">
+            <sha256 value="79f35eddfe9d72b3a0c84324a712d6fd4c14263e34cff15cb2ab1f3fad6e5392" origin="Verified against Maven Central"/>
+         </artifact>
+         <artifact name="core-3.6.0.pom">
+            <sha256 value="a884255d5a202f953692cf7a9df34f617fdd434890b807e6b9d20b3bb1a81105" origin="Verified against Maven Central"/>
+         </artifact>
+      </component>
       <component group="com.google.zxing" name="javase" version="3.5.4">
          <artifact name="javase-3.5.4.jar">
             <sha256 value="1966831f473d72ff7720578419ab113f6417a97234a1710d2bccc650f5ae0c12" origin="Verified against Maven Central"/>
@@ -855,9 +863,22 @@
             <sha256 value="53eb5016a81047d245784688a1294d2fe728991d932f902d9b6593b675018663" origin="Verified against Maven Central"/>
          </artifact>
       </component>
+      <component group="com.google.zxing" name="javase" version="3.6.0">
+         <artifact name="javase-3.6.0.jar">
+            <sha256 value="f355909390c81523aed449eb4bba11ee98955916165749cfb66814a3720cdc21" origin="Verified against Maven Central"/>
+         </artifact>
+         <artifact name="javase-3.6.0.pom">
+            <sha256 value="57f928153d430c7ec894dd00a69e95acc6e5b7391b2c3c7a07db330f2cdaa164" origin="Verified against Maven Central"/>
+         </artifact>
+      </component>
       <component group="com.google.zxing" name="zxing-parent" version="3.5.4">
          <artifact name="zxing-parent-3.5.4.pom">
             <sha256 value="9133f322d86101c5c478c08ea3d6734dc376423937ddab1aa2a06aae24fc85c9" origin="Verified against Maven Central"/>
+         </artifact>
+      </component>
+      <component group="com.google.zxing" name="zxing-parent" version="3.6.0">
+         <artifact name="zxing-parent-3.6.0.pom">
+            <sha256 value="8042c2adf93fa4e729798fedb444ec1c8bbf37a8054f6d6abb42e1fb86e091a1" origin="Verified against Maven Central"/>
          </artifact>
       </component>
       <component group="com.googlecode.concurrent-trees" name="concurrent-trees" version="2.6.1">
